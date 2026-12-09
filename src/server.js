@@ -1,4 +1,5 @@
 const http = require('http');
+const { setTimeout: delay } = require('node:timers/promises');
 const app = require('./app');
 const env = require('./config/env');
 const connectDB = require('./config/db');
@@ -13,13 +14,17 @@ async function bootstrap() {
     console.log(`[server] TutorLink API running at http://localhost:${env.port}`);
   });
 
-  try {
-    await connectDB();
-    startSchedulers();
-  } catch (error) {
-    console.error('[database] failed to connect', error.message);
-    console.error('[database] server is still running, but DB-backed APIs will fail until MongoDB is reachable');
+  // The driver handles reconnects after its first successful connection.
+  for (;;) {
+    try {
+      await connectDB();
+      break;
+    } catch (error) {
+      console.error('[database] connection failed; retrying in 30 seconds', error.name);
+      await delay(30_000);
+    }
   }
+  startSchedulers();
 }
 
 bootstrap().catch((error) => {
